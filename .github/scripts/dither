@@ -38,10 +38,13 @@ magick -version | grep -q HDRI || { echo "ImageMagick must be an HDRI build: the
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-gray=()
-[[ $(magick identify -format "%[colorspace]" "./${src#./}") == Gray ]] && gray=(-colorspace gray)
+# ImageMagick reads -x, +x, @x and fmt:x specially and has no end-of-options marker, so relative paths go in as ./path.
+input=$src
+[[ $input == /* ]] || input=./${input#./}
 
-input=./${src#./}
+gray=()
+[[ $(magick identify -format "%[colorspace]" "$input") == Gray ]] && gray=(-colorspace gray)
+
 if (( deband == 1 )); then
   magick "$input" -depth 16 "$tmp/source.png"
   ffmpeg -v error -y -i "$tmp/source.png" -vf "format=gbrp16le,deband=1thr=0.015:2thr=0.015:3thr=0.015:range=32:blur=1:coupling=1" -frames:v 1 "$tmp/debanded.png"
